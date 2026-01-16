@@ -4,8 +4,12 @@ import { useState } from "react";
 import Image from "next/image";
 import { TbXboxX } from "react-icons/tb";
 import { TiTick } from "react-icons/ti";
+import { ref, push } from "firebase/database";
+import { db } from "../../config";
 
 const OSUCApplicationForm = () => {
+
+
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -20,7 +24,6 @@ const OSUCApplicationForm = () => {
     otherJobLevel: "",
     course: "",
     finance: "",
-    credentials: null,
     declaration: false,
   });
 
@@ -35,38 +38,62 @@ const OSUCApplicationForm = () => {
     }));
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+const handleSubmit = async (e) => {
+    e.preventDefault(); // 🚨 THIS LINE STOPS URL QUERY STRING
 
     try {
-      // Simulate API call
-      await new Promise((resolve) => setTimeout(resolve, 1500));
-      setSuccess(true);
-      setTimeout(() => setSuccess(false), 2000);
+        // Reference to "osucApplications" collection
+        const osucRef = ref(db, "osucApplications");
 
-      // Reset form
-      setFormData({
-        name: "",
-        email: "",
-        mobile: "",
-        gender: "",
-        age: "",
-        county: "",
-        postalCode: "",
-        postalAddress: "",
-        qualifications: "",
-        jobLevel: "",
-        otherJobLevel: "",
-        course: "",
-        finance: "",
-        credentials: null,
-        declaration: false,
-      });
+        await push(osucRef, {
+            name: formData.name || "",
+            email: formData.email || "",
+            mobile: formData.mobile || "",
+            gender: formData.gender || "",
+            age: formData.age || "",
+            county: formData.county || "",
+            postalCode: formData.postalCode || "",
+            postalAddress: formData.postalAddress || "",
+            qualifications: formData.qualifications || "",
+            jobLevel: formData.jobLevel || "",
+            otherJobLevel:
+                formData.jobLevel === "Other" ? formData.otherJobLevel : "",
+            course: formData.course || "",
+            finance: formData.finance || "",
+            declaration: formData.declaration || false,
+            intakeMonth,
+            intakeYear,
+            createdAt: new Date().toISOString()
+        });
+
+        setSuccess(true);
+        setTimeout(() => setSuccess(false), 3000);
+
+        setFormData({
+            name: "",
+            email: "",
+            mobile: "",
+            gender: "",
+            age: "",
+            county: "",
+            postalCode: "",
+            postalAddress: "",
+            qualifications: "",
+            jobLevel: "",
+            otherJobLevel: "",
+            course: "",
+            finance: "",
+            declaration: false
+        });
+
     } catch (error) {
-      setFail(true);
-      setTimeout(() => setFail(false), 2000);
+        console.error("Firebase submit error:", error);
+        setFail(true);
+        setTimeout(() => setFail(false), 2000);
     }
-  };
+};
+
+
 
 
   const intakeOptions = ["February", "May", "August"];
@@ -277,40 +304,6 @@ const OSUCApplicationForm = () => {
               required
             />
 
-   
-            {/* File upload with styled button + text input */}
-            <label className="block font-medium">
-              Upload Academic Credentials (PDF/DOC, max 10MB) <span className="text-red-500">*</span>
-            </label>
-
-
-            <div className="flex items-center gap-2 mb-2">
-              <input
-                type="file"
-                id="fileUpload"
-                name="credentials"
-                accept=".pdf,.doc,.docx"
-                onChange={(e) => {
-                  handleChange(e);
-                  setFormData({ ...formData, fileName: e.target.files[0]?.name || "" });
-                }}
-                className="hidden"
-                required
-              />
-              <label
-                htmlFor="fileUpload"
-                className="bg-[#0b58a5] text-white px-4 py-2 rounded-lg cursor-pointer hover:bg-blue-400 hover:text-black transition-all"
-              >
-                Choose File
-              </label>
-              <input
-                type="text"
-                value={formData.fileName || ""}
-                placeholder="No file chosen"
-                readOnly
-                className="flex-1 p-2 border border-gray-300 rounded-lg "
-              />
-            </div>
 
 
 

@@ -6,6 +6,9 @@ import { TbXboxX } from "react-icons/tb";
 import { TiTick } from "react-icons/ti";
 import { FaXTwitter } from "react-icons/fa6";
 import { FaFacebookF, FaInstagram, FaLinkedinIn, FaYoutube, FaWhatsapp } from "react-icons/fa";
+import { ref, push } from "firebase/database";
+import { db } from "../../config";
+
 
 
 const branches = {
@@ -37,7 +40,8 @@ const branches = {
         email: 'eldoret@sabatiaeyehospital.org',
         phone: '+254707650804',
         mapUrl:
-     'https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3989.657870467574!2d35.27383414407926!3d0.5138450981473305!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x178101000448c093%3A0xbdcaf1003fddd9f6!2sSabatia%20Eye%20Hospital%20Eldoret%20Clinic!5e0!3m2!1sen!2ske!4v1768469855783!5m2!1sen!2ske" width="600" height="450" style="border:0;" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade'  },
+            'https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3989.657870467574!2d35.27383414407926!3d0.5138450981473305!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x178101000448c093%3A0xbdcaf1003fddd9f6!2sSabatia%20Eye%20Hospital%20Eldoret%20Clinic!5e0!3m2!1sen!2ske!4v1768469855783!5m2!1sen!2ske" width="600" height="450" style="border:0;" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade'
+    },
 
 };
 
@@ -87,33 +91,36 @@ const Contact = () => {
     };
 
     const handleSubmit = async () => {
-        try {
-            const response = await fetch("/api/contact", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify(formData),
+        try{
+
+            // Reference to "contactUs" collection
+            const contactRef = ref(db, "contactUs");
+
+            await push(contactRef, {
+                name: formData.name || "",
+                email: formData.email || "",
+                mobile: formData.mobile || "",
+                hospital: formData.hospital,
+                department: formData.department,
+                remark: formData.remark,
+                createdAt: new Date().toISOString()
             });
 
-            const result = await response.json();
+            // Success callback
+            addContactsuccessFun();
 
-            if (response.ok) {
-                addContactsuccessFun();
+            // Reset form
+            setFormData({
+                name: "",
+                email: "",
+                mobile: "",
+                hospital: "",
+                department: "",
+                remark: ""
+            });
 
-                // Reset the form
-                setFormData({
-                    name: "",
-                    email: "",
-                    mobile: "",
-                    hospital: "",
-                    department: "",
-                    remark: ""
-                });
-            } else {
-                addContactFailFun();
-            }
         } catch (error) {
+            console.error("Firebase submit error:", error);
             addContactFailFun();
         }
     };
@@ -357,6 +364,9 @@ const Contact = () => {
                             Submit
                         </button>
                     </div>
+
+
+
                 </div>
             </div>
 

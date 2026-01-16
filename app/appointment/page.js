@@ -4,6 +4,10 @@ import { useState } from "react";
 import Image from 'next/image';
 import { TbXboxX } from "react-icons/tb";
 import { TiTick } from "react-icons/ti";
+import { ref, set, update, get } from "firebase/database";
+import { db } from "../../config"; // your Firebase config
+
+
 
 
 const Appointment = () => {
@@ -21,7 +25,7 @@ const Appointment = () => {
 
     const addBooksuccessFun = () => {
         setAddBooksuccess(true);
-        setTimeout(() => setAddBooksuccess(false), 2000);
+        setTimeout(() => setAddBooksuccess(false), 3000);
     };
 
     const addBookFailFun = () => {
@@ -80,43 +84,49 @@ const Appointment = () => {
         }));
     };
 
+
+    const generateReferenceNumber = () => {
+        return "SEH-APPT-" + Math.random().toString(36).substring(2, 8).toUpperCase();
+    };
+
     const handleBookingSubmit = async (e) => {
         e.preventDefault();
 
         try {
-            const res = await fetch("/api/appointments/book", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                },
-                body: JSON.stringify({
-                    fullName: formData.fullName,
-                    phoneNumber: formData.phoneNumber,
-                    appointmentMethod: formData.appointmentMethod,
-                    service: formData.service,
-                    preferredDate: formData.preferredDate,
-                    preferredTime: formData.preferredTime,
-                    hospital: formData.hospital,
-                }),
+            const referenceNumber = generateReferenceNumber();
+            const appointmentRef = ref(db, `appointments/${referenceNumber}`);
+
+            await set(appointmentRef, {
+                referenceNumber,
+                fullName: formData.fullName || "",
+                phoneNumber: formData.phoneNumber || "",
+                hospital: formData.hospital || "",
+                appointmentMethod: formData.appointmentMethod || "",
+                service: formData.service || "",
+                preferredDate: formData.preferredDate || "",
+                preferredTime: formData.preferredTime || "",
+                status: "active",
+                createdAt: new Date().toISOString(),
             });
 
-            const data = await res.json();
-            if (res.ok) {
-                addBooksuccessFun();
-                setFormData((prev) => ({
-                    ...prev,
-                    fullName: "",
-                    phoneNumber: "",
-                    appointmentMethod: "",
-                    service: "",
-                    preferredDate: "",
-                    preferredTime: "",
-                    hospital: "",
-                }));
-            } else {
-                addBookFailFun();
-            }
+            addBooksuccessFun();
+
+            setAppointmentResult({ referenceNumber });
+
+            // Reset form
+            setFormData({
+                ...formData,
+                fullName: "",
+                phoneNumber: "",
+                appointmentMethod: "",
+                service: "",
+                preferredDate: "",
+                preferredTime: "",
+                hospital: "",
+            });
+
         } catch (error) {
+            console.error("Booking error:", error);
             addBookFailFun();
         }
     };
@@ -125,31 +135,27 @@ const Appointment = () => {
         e.preventDefault();
 
         try {
-            const res = await fetch("/api/appointments/reschedule", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                },
-                body: JSON.stringify({
-                    referenceNumber: formData.referenceNumber,
-                    newDate: formData.newDate,
-                    rescheduleTime: formData.rescheduleTime,
-                }),
+            const appointmentRef = ref(db, `appointments/${formData.referenceNumber}`);
+
+            await update(appointmentRef, {
+                preferredDate: formData.newDate,
+                preferredTime: formData.rescheduleTime,
+                status: "rescheduled",
+                updatedAt: new Date().toISOString(),
             });
 
-            const data = await res.json();
-            if (res.ok) {
-                addResuccessFun();
-                setFormData((prev) => ({
-                    ...prev,
-                    referenceNumber: "",
-                    newDate: "",
-                    rescheduleTime: "",
-                }));
-            } else {
-                addResuccessFun();
-            }
+            addResuccessFun();
+
+            // Reset form
+            setFormData({
+                ...formData,
+                referenceNumber: "",
+                newDate: "",
+                rescheduleTime: "",
+            });
+
         } catch (error) {
+            console.error("Reschedule error:", error);
             addReFailFun();
         }
     };
@@ -158,62 +164,46 @@ const Appointment = () => {
         e.preventDefault();
 
         try {
-            const res = await fetch("/api/appointments/check", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                },
-                body: JSON.stringify({
-                    referenceNumber: formData.referenceNumber,
-                }),
-            });
+            const appointmentRef = ref(db, `appointments/${formData.referenceNumber}`);
+            const snapshot = await get(appointmentRef);
 
-            const data = await res.json();
-            if (res.ok) {
-                setAppointmentResult(data.result);
-
+            if (snapshot.exists()) {
+                setAppointmentResult(snapshot.val());
             } else {
                 setAppointmentResult(null);
-                addCheckFailFun()
-
+                addCheckFailFun();
             }
         } catch (error) {
+            console.error("Check appointment error:", error);
             setAppointmentResult(null);
-            console.error("Error checking appointment:", error);
-            alert("An error occurred. Please try again later.");
-
+            addCheckFailFun();
         }
     };
-
 
     const handleCancelSubmit = async (e) => {
         e.preventDefault();
 
         try {
-            const res = await fetch("/api/appointments/cancel", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                },
-                body: JSON.stringify({
-                    referenceNumber: formData.referenceNumber,
-                }),
+            const appointmentRef = ref(db, `appointments/${formData.referenceNumber}`);
+
+            await update(appointmentRef, {
+                status: "cancelled",
+                updatedAt: new Date().toISOString(),
             });
 
-            const data = await res.json();
-            if (res.ok) {
-                addCancelsuccessFun();
-                setFormData((prev) => ({
-                    ...prev,
-                    referenceNumber: "",
-                }));
-            } else {
-                addCancelFailFun();
-            }
+            addCancelsuccessFun();
+
+            setFormData({
+                ...formData,
+                referenceNumber: "",
+            });
+
         } catch (error) {
+            console.error("Cancel appointment error:", error);
             addCancelFailFun();
         }
     };
+
 
 
 
@@ -397,6 +387,11 @@ const Appointment = () => {
                             <h2 className="text-lg font-bold mb-4">Success</h2>
                         </div>
                         <p>Your appointment was successfully booked</p>
+                        {result?.referenceNumber && (
+                            <p className="mt-2 font-semibold text-[#0b58a5]">
+                                Reference No: {result.referenceNumber}
+                            </p>
+                        )}
                     </div>
                 </div>
             )}
@@ -479,7 +474,7 @@ const Appointment = () => {
             )}
 
 
-{addCheckModalFail && (
+            {addCheckModalFail && (
                 <div className="fixed inset-0 flex items-center justify-center "
                     style={{
                         background: 'linear-gradient(to right, rgba(0, 0, 0, 0.8), rgba(0, 0, 0, 0.8) 100%)',
